@@ -68,7 +68,7 @@ class MaskinportenValidatorHandlerInterceptor(
             }.accepted
         } catch (e: BadJOSEException) {
             LOG.warn("Received invalid token with issuer: ${jwt.jwtClaimsSet.issuer}.", e)
-            false
+            throw ResponseStatusException(UNAUTHORIZED, "Invalid token", e)
         }
     }
     catch (e: MissingScopeException) {

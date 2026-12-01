@@ -24,7 +24,7 @@ class MaskinportenValidatorTokenGenerator(
     private val permitAll: List<String> = emptyList()
 ) {
 
-    private val jwk: RSAKey = RSAKeyGenerator(2048).keyID(keyId).generate()
+    private val jwk: RSAKey = RSAKeyGenerator(2048).keyID(keyId).algorithm(JWSAlgorithm.RS256).generate()
     private val jwks: JWKSet = JWKSet(jwk)
 
     fun getValidator() = MaskinportenValidator(permitAll = permitAll).apply {
