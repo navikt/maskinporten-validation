@@ -1,4 +1,4 @@
-package no.nav.pensjonsamhandling.maskinporten.validation.interceptor
+package no.nav.pensjonsamhandling.maskinporten.validation
 
 import no.nav.pensjonsamhandling.maskinporten.validation.annotation.Maskinporten
 import no.nav.pensjonsamhandling.maskinporten.validation.interceptor.MaskinportenValidatorHandlerInterceptorTest.Companion.TEST_SCOPE
@@ -12,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException
 
 @Controller
 @Maskinporten(TEST_SCOPE, FixedOrgnoValidator::class, FixedPidValidator::class)
-class TestController {
+class AnnotatedClassTestController {
 
     @GetMapping("/bogus")
     fun acceptMapping(

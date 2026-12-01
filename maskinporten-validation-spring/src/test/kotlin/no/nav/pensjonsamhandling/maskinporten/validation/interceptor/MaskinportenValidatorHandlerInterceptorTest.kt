@@ -15,6 +15,7 @@ import no.nav.pensjonsamhandling.maskinporten.validation.MaskinportenValidator
 import no.nav.pensjonsamhandling.maskinporten.validation.MaskinportenValidator.Companion.CONSUMER_CLAIM
 import no.nav.pensjonsamhandling.maskinporten.validation.MaskinportenValidator.Companion.PID_CLAIM
 import no.nav.pensjonsamhandling.maskinporten.validation.MaskinportenValidator.Companion.SCOPE_CLAIM
+import no.nav.pensjonsamhandling.maskinporten.validation.AnnotatedClassTestController
 import no.nav.pensjonsamhandling.maskinporten.validation.config.Environment
 import no.nav.pensjonsamhandling.maskinporten.validation.config.MaskinportenValidatorConfigurer
 import no.nav.pensjonsamhandling.maskinporten.validation.interceptor.MaskinportenValidatorHandlerInterceptorTest.TestConfig
@@ -35,8 +36,8 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import java.util.*
 
-@WebMvcTest(TestController::class)
-@ContextConfiguration(classes = [TestConfig::class, TestController::class, MaskinportenValidatorConfigurer::class])
+@WebMvcTest(AnnotatedClassTestController::class)
+@ContextConfiguration(classes = [TestConfig::class, AnnotatedClassTestController::class, MaskinportenValidatorConfigurer::class])
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 internal class MaskinportenValidatorHandlerInterceptorTest {
 
