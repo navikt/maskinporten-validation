@@ -72,19 +72,18 @@ class MaskinportenValidatorHandlerInterceptor(
         }
     }
     catch (e: MissingScopeException) {
-        LOG.debug("Missing required scope.", e)
+        LOG.warn("Missing required scope.", e)
         throw ResponseStatusException(FORBIDDEN)
     }
     catch (e: MissingConsentException) {
-        LOG.debug("Missing required consent.", e)
+        LOG.warn("Missing required consent.", e)
         throw ResponseStatusException(FORBIDDEN)
     }
     catch (e: Exception) {
-        LOG.debug("Failed to validate token.", e)
         try {
-            LOG.debug("Token claims:\n{}", request.bearerToken.jwtClaimsSet)
+            LOG.warn("Failed to validate token.\nToken claims:\n{}.", request.bearerToken.jwtClaimsSet, e)
         } catch (_: Exception) {
-            LOG.debug("Missing bearer token.")
+            LOG.warn("Missing bearer token.")
         }
         throw ResponseStatusException(UNAUTHORIZED)
     }
