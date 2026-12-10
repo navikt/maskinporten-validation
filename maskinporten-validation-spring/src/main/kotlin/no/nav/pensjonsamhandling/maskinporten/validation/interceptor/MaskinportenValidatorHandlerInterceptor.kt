@@ -108,7 +108,10 @@ class MaskinportenValidatorHandlerInterceptor(
             ?: throw BeanExpressionException("No bean of type $consentValidatorClass exists. Did you remember to annotate the class as a @Component?")
 
     private val HttpServletRequest.bearerToken: JWT
-        get() = JWTParser.parse(getHeader("authorization")?.substringAfter("Bearer ", ""))
+        get() = JWTParser.parse(getHeader("authorization")?.removePrefix("Bearer ", defaultIfMissing = ""))
+
+    private fun String.removePrefix(prefix: String, ignoreCase: Boolean = false, defaultIfMissing: String = this) =
+        indexOf(prefix, ignoreCase = ignoreCase).let { if (it == -1) defaultIfMissing else substring(it + prefix.length) }
 
     companion object {
         val LOG: Logger = LoggerFactory.getLogger(MaskinportenValidatorHandlerInterceptor::class.java)
