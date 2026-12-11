@@ -14,6 +14,9 @@ import com.nimbusds.jwt.proc.DefaultJWTProcessor
 import no.nav.pensjonsamhandling.maskinporten.validation.config.Environment
 import no.nav.pensjonsamhandling.maskinporten.validation.consent.AuthorizationDetails
 import no.nav.pensjonsamhandling.maskinporten.validation.consent.ConsentValidator
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MalformedConsumerException
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingConsentException
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingScopeException
 import no.nav.pensjonsamhandling.maskinporten.validation.orgno.OrganisationValidator
 import no.nav.pensjonsamhandling.maskinporten.validation.orgno.PidValidator
 import java.net.Proxy
@@ -93,7 +96,9 @@ open class MaskinportenValidator(
 
     private fun process(token: JWT, requiredScope: String, requiredConsent: String?) = jwtProcessor.process(token, null).apply {
         if (!hasScope(requiredScope)) throw MissingScopeException(requiredScope)
-        if (requiredConsent != null && validAuthorizationDetails.none { it.has(requiredConsent) }) throw MissingConsentException(requiredConsent)
+        if (requiredConsent != null && validAuthorizationDetails.none { it.has(requiredConsent) }) throw MissingConsentException(
+            requiredConsent
+        )
     }
 
     private fun <T> JWTClaimsSet.findConsent(o: T, consentValidator: ConsentValidator<T>) = validAuthorizationDetails.run {
@@ -127,11 +132,13 @@ open class MaskinportenValidator(
         }
 
     private fun JWTClaimsSet.hasScope(requiredScope: String) = try {
+        try {
+            requiredScope in getStringArrayClaim(SCOPE_CLAIM)
+        } catch (_: ParseException) {
+            requiredScope in getStringListClaim(SCOPE_CLAIM)
+        }
+    } catch (_: ParseException) {
         requiredScope == getStringClaim(SCOPE_CLAIM)
-    } catch (_: ParseException) {
-        requiredScope in getStringArrayClaim(SCOPE_CLAIM)
-    } catch (_: ParseException) {
-        requiredScope in getStringListClaim(SCOPE_CLAIM)
     }
 
 

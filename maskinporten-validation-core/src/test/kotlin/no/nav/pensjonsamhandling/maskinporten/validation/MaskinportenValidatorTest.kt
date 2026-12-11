@@ -6,6 +6,7 @@ import no.nav.pensjonsamhandling.maskinporten.validation.config.MaskinportenVali
 import no.nav.pensjonsamhandling.maskinporten.validation.config.MaskinportenValidatorTestConfig.invalidJws
 import no.nav.pensjonsamhandling.maskinporten.validation.config.MaskinportenValidatorTestConfig.testJWKSet
 import no.nav.pensjonsamhandling.maskinporten.validation.config.MaskinportenValidatorTestConfig.validJws
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingScopeException
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test

@@ -1,6 +1,6 @@
 import com.nimbusds.jose.proc.BadJOSEException
-import no.nav.pensjonsamhandling.maskinporten.validation.MissingConsentException
-import no.nav.pensjonsamhandling.maskinporten.validation.MissingScopeException
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingConsentException
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingScopeException
 import no.nav.pensjonsamhandling.maskinporten.validation.test.MaskinportenValidatorTokenGenerator
 import no.nav.pensjonsamhandling.maskinporten.validation.test.MaskinportenValidatorTokenGenerator.Consent
 import org.junit.jupiter.api.Test

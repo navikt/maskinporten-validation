@@ -6,11 +6,13 @@ import com.nimbusds.jwt.JWTParser
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import no.nav.pensjonsamhandling.maskinporten.validation.MaskinportenValidator
-import no.nav.pensjonsamhandling.maskinporten.validation.MissingConsentException
-import no.nav.pensjonsamhandling.maskinporten.validation.MissingScopeException
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingConsentException
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingScopeException
 import no.nav.pensjonsamhandling.maskinporten.validation.annotation.Consent
 import no.nav.pensjonsamhandling.maskinporten.validation.annotation.Maskinporten
 import no.nav.pensjonsamhandling.maskinporten.validation.consent.RequestAwareConsentValidator
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingAuthorizationHeaderException
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.NonBearerAuthorizationException
 import no.nav.pensjonsamhandling.maskinporten.validation.orgno.RequestAwareOrganisationValidator
 import no.nav.pensjonsamhandling.maskinporten.validation.pid.RequestAwarePidValidator
 import org.slf4j.Logger
@@ -23,6 +25,7 @@ import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.method.HandlerMethod
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.HandlerInterceptor
+import java.text.ParseException
 
 class MaskinportenValidatorHandlerInterceptor(
     private val maskinportenValidator: List<MaskinportenValidator>,
@@ -70,20 +73,27 @@ class MaskinportenValidatorHandlerInterceptor(
             LOG.warn("Received invalid token with issuer: ${jwt.jwtClaimsSet.issuer}.", e)
             throw ResponseStatusException(UNAUTHORIZED, "Invalid token", e)
         }
-    }
-    catch (e: MissingScopeException) {
+    } catch (e: MissingScopeException) {
         LOG.warn("Missing required scope.", e)
         throw ResponseStatusException(FORBIDDEN)
-    }
-    catch (e: MissingConsentException) {
+    } catch (e: MissingConsentException) {
         LOG.warn("Missing required consent.", e)
         throw ResponseStatusException(FORBIDDEN)
+    } catch (e: MissingAuthorizationHeaderException) {
+        LOG.warn("Missing authorization header.", e)
+        throw ResponseStatusException(UNAUTHORIZED)
+    } catch (e: NonBearerAuthorizationException) {
+        LOG.warn("Non bearer authorization header.", e)
+        throw ResponseStatusException(UNAUTHORIZED)
+    } catch (e: ParseException) {
+        LOG.warn("Failed to parse bearer token.", e)
+        throw ResponseStatusException(UNAUTHORIZED)
     }
     catch (e: Exception) {
         try {
             LOG.warn("Failed to validate token.\nToken claims:\n{}.", request.bearerToken.jwtClaimsSet, e)
-        } catch (_: Exception) {
-            LOG.warn("Missing bearer token.")
+        } catch (e: Exception) {
+            LOG.error("Unknown exception parsing token.", e)
         }
         throw ResponseStatusException(UNAUTHORIZED)
     }
@@ -108,10 +118,18 @@ class MaskinportenValidatorHandlerInterceptor(
             ?: throw BeanExpressionException("No bean of type $consentValidatorClass exists. Did you remember to annotate the class as a @Component?")
 
     private val HttpServletRequest.bearerToken: JWT
-        get() = JWTParser.parse(getHeader("authorization")?.removePrefix("Bearer ", ignoreCase = true, defaultIfMissing = ""))
+        get() = JWTParser.parse(authorizationHeader.bearerToken)
 
-    private fun String.removePrefix(prefix: String, ignoreCase: Boolean = false, defaultIfMissing: String = this) =
-        indexOf(prefix, ignoreCase = ignoreCase).let { if (it == -1) defaultIfMissing else substring(it + prefix.length) }
+    private val HttpServletRequest.authorizationHeader: String
+        get() = headerNames.toList().firstOrNull { it.equals("authorization", ignoreCase = true) }
+            ?.let { getHeader(it) }
+            ?: throw MissingAuthorizationHeaderException(headerNames.toList())
+
+    private val String.bearerToken: String
+        get() = substringBefore(' ', "No prefix").let {
+            if (it.equals("Bearer", ignoreCase = true)) substringAfter(' ')
+            else throw NonBearerAuthorizationException(it)
+        }
 
     companion object {
         val LOG: Logger = LoggerFactory.getLogger(MaskinportenValidatorHandlerInterceptor::class.java)
