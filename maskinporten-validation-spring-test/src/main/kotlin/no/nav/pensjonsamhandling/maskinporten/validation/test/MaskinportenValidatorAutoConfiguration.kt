@@ -22,7 +22,7 @@ class MaskinportenValidatorAutoConfiguration(
 ) {
     @Bean
     @Primary
-    fun tokenGenerator() = MaskinportenValidatorTokenGenerator(permitAll = config.permitAll)
+    fun tokenGenerator() = MaskinportenValidatorTokenGenerator(permitAll = config.permitAll, requirePid = config.requirePid, requireConsent = config.requireConsent)
 
     @Bean
     @Primary

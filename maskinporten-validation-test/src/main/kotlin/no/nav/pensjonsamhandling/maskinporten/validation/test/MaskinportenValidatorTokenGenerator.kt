@@ -21,13 +21,19 @@ import java.util.*
 
 class MaskinportenValidatorTokenGenerator(
     keyId: String = "keyId",
-    private val permitAll: List<String> = emptyList()
+    private val permitAll: List<String> = emptyList(),
+    private val requirePid: Boolean = false,
+    private val requireConsent: Boolean = false,
 ) {
 
     private val jwk: RSAKey = RSAKeyGenerator(2048).keyID(keyId).algorithm(JWSAlgorithm.RS256).generate()
     private val jwks: JWKSet = JWKSet(jwk)
 
-    fun getValidator() = MaskinportenValidator(permitAll = permitAll).apply {
+    fun getValidator() = MaskinportenValidator(
+        permitAll = permitAll,
+        requirePid = requirePid,
+        requireConsent = requireConsent
+    ).apply {
         jwkSet = ImmutableJWKSet(jwks)
     }
 
@@ -47,7 +53,7 @@ class MaskinportenValidatorTokenGenerator(
         consent: Consent?,
         clientId: String,
         clientAmr: String,
-        consumer: String,
+        consumer: String?,
         pid: String?,
     ): JWTClaimsSet = JWTClaimsSet.Builder()
         .issuer(Environment.Prod.baseURL.toString())
@@ -57,16 +63,12 @@ class MaskinportenValidatorTokenGenerator(
         .claim(SCOPE_CLAIM, listOf(scope))
         .claim("client_id", clientId)
         .claim("client_amr", clientAmr)
-        .claim("consumer", consumer)
-        .claim(CONSUMER_CLAIM, getConsumer(orgno)).let {
-            if (consent != null) it.claim(AUTHORIZATION_DETAILS_CLAIM, listOf(
-                consent.authorizationDetails
-            )) else it
-        }
-        .let {
-            if (pid != null) it.claim(PID_CLAIM, pid) else it
-        }
+        .claim(CONSUMER_CLAIM, consumer ?: getConsumer(orgno))
+        .claimIf(consent != null, AUTHORIZATION_DETAILS_CLAIM, listOf(consent?.authorizationDetails))
+        .claimIf(pid != null, PID_CLAIM, pid)
         .build()
+
+    private fun JWTClaimsSet.Builder.claimIf(condition: Boolean, claim: String, value: Any?) = if (condition) claim(claim, value) else this
 
     fun generateToken(
         scope: String,
@@ -74,7 +76,7 @@ class MaskinportenValidatorTokenGenerator(
         consent: Consent? = null,
         clientId: String = "client_id",
         clientAmr: String = "client_amr",
-        consumer: String = "consumer",
+        consumer: String? = null,
         pid: String? = null,
     ) = SignedJWT(jwsHeader, getJwtClaimsSet(scope, orgno, consent, clientId, clientAmr, consumer, pid)).apply {
         sign(DefaultJWSSignerFactory().createJWSSigner(jwk))

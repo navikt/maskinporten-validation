@@ -1,39 +1,36 @@
 package no.nav.pensjonsamhandling.maskinporten.validation
 
-import no.nav.pensjonsamhandling.maskinporten.validation.annotation.Maskinporten
 import no.nav.pensjonsamhandling.maskinporten.validation.interceptor.MaskinportenValidatorHandlerInterceptor
-import org.springframework.beans.factory.NoSuchBeanDefinitionException
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.getBean
-import org.springframework.beans.factory.getBeansWithAnnotation
+import no.nav.pensjonsamhandling.maskinporten.validation.interceptor.MaskinportenValidatorInterceptorConfigurer
+import org.springframework.beans.factory.SmartInitializingSingleton
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.context.ApplicationContext
-import kotlin.reflect.full.functions
-import kotlin.reflect.full.hasAnnotation
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 
 @AutoConfiguration
-class MaskinportenAnnotationAsserter {
+class MaskinportenAnnotationAsserter(
+    private val context: ApplicationContext,
+) : SmartInitializingSingleton {
+    override fun afterSingletonsInstantiated() {
+        val protectedMappings = context
+            .getBeansOfType(RequestMappingHandlerMapping::class.java)
+            .values
+            .flatMap { mapping ->
+                mapping.handlerMethods.entries
+                    .filter { (_, handler) -> handler.maskinportenAnnotation != null }
+                    .map { (requestMapping, handler) -> "$requestMapping -> $handler" }
+            }
 
-    @Autowired
-    fun throwIfMissingInterceptor(context: ApplicationContext) {
-        if (context.anyBeanAnnotated || context.anyMappingAnnotated) try {
-            context.getBean<MaskinportenValidatorHandlerInterceptor>()
-        } catch (_: NoSuchBeanDefinitionException) {
-            throw IllegalStateException(MISSING_ANNOTATION_MESSAGE)
+        if (protectedMappings.isEmpty()) return
+
+        val interceptors = context.getBeansOfType(MaskinportenValidatorHandlerInterceptor::class.java)
+        val configurers = context.getBeansOfType(MaskinportenValidatorInterceptorConfigurer::class.java)
+        check(interceptors.isNotEmpty() && configurers.isNotEmpty()) {
+            MISSING_ANNOTATION_MESSAGE + protectedMappings.joinToString("\n")
         }
     }
 
-    private val ApplicationContext.anyBeanAnnotated: Boolean
-        get() = getBeansWithAnnotation<Maskinporten>().isNotEmpty()
-
-    private val ApplicationContext.anyMappingAnnotated: Boolean
-        get() = beanDefinitionNames.any { beanName ->
-            getBean(beanName)::class.functions.any {
-                it.hasAnnotation<Maskinporten>()
-            }
-        }
-
     companion object {
-        const val MISSING_ANNOTATION_MESSAGE = "Endpoints are configured for security with Maskinporten, but interceptor has not been enabled with @EnableMaskinportenValidation."
+        const val MISSING_ANNOTATION_MESSAGE = "Endpoints require Maskinporten validation, but its interceptor or MVC configurer is missing. Enable @EnableMaskinportenValidation.\n"
     }
 }

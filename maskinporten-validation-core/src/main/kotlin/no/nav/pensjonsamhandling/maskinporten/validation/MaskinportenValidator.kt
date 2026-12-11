@@ -1,6 +1,8 @@
 package no.nav.pensjonsamhandling.maskinporten.validation
 
 import com.nimbusds.jose.JWSAlgorithm.RS256
+import com.nimbusds.jose.JWSAlgorithm.RS384
+import com.nimbusds.jose.JWSAlgorithm.RS512
 import com.nimbusds.jose.jwk.source.JWKSource
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder
 import com.nimbusds.jose.proc.JWSVerificationKeySelector
@@ -60,7 +62,7 @@ open class MaskinportenValidator(
         jwtClaimsSetVerifier = generateClaimsVerifier()
     }
 
-    private fun generateKeySelector() = JWSVerificationKeySelector(RS256, jwkSet)
+    private fun generateKeySelector() = JWSVerificationKeySelector(setOf(RS256, RS384, RS512), jwkSet)
 
     private fun <c: SecurityContext> generateClaimsVerifier() = DefaultJWTClaimsVerifier<c>(
         JWTClaimsSet.Builder()
@@ -90,7 +92,7 @@ open class MaskinportenValidator(
                     && consent.first,
             orgno,
             pid,
-            consent.second?.from
+            consent.second?.pid
         )
     }
 
@@ -133,16 +135,19 @@ open class MaskinportenValidator(
             AuthorizationDetails(it.asJsonObject)
         }
 
-    private fun JWTClaimsSet.hasScope(requiredScope: String) = try {
+    private fun JWTClaimsSet.hasScope(requiredScope: String) = getClaim(SCOPE_CLAIM) != null && try {
         try {
-            requiredScope in getStringArrayClaim(SCOPE_CLAIM).flatMap { it.toString().split(' ') }
+            try {
+                requiredScope in getStringArrayClaim(SCOPE_CLAIM).flatMap { it.toString().split(' ') }
+            } catch (_: ParseException) {
+                requiredScope in getStringListClaim(SCOPE_CLAIM).flatMap { it.toString().split(' ') }
+            }
         } catch (_: ParseException) {
-            requiredScope in getStringListClaim(SCOPE_CLAIM).flatMap { it.toString().split(' ') }
+            requiredScope in getStringClaim(SCOPE_CLAIM).split(' ')
         }
     } catch (_: ParseException) {
-        requiredScope in getStringClaim(SCOPE_CLAIM).split(' ')
+        false
     }
-
 
     companion object {
         const val SCOPE_CLAIM = "scope"
