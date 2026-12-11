@@ -11,6 +11,8 @@ class MaskinportenValidatorProperties(
     environment: Environment.EnvType = Environment.EnvType.PROD,
     customUrl: String? = null,
     val permitAll: List<String> = emptyList(),
+    val requirePid: Boolean = false,
+    val requireConsent: Boolean = false,
     proxy: String? = null
 ) {
     val environment = when (environment) {

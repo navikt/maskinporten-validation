@@ -6,12 +6,13 @@ import com.nimbusds.jwt.JWTParser
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import no.nav.pensjonsamhandling.maskinporten.validation.MaskinportenValidator
-import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingConsentException
-import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingScopeException
+import no.nav.pensjonsamhandling.maskinporten.validation.MaskinportenValidator.Companion.PID_CLAIM
 import no.nav.pensjonsamhandling.maskinporten.validation.annotation.Consent
 import no.nav.pensjonsamhandling.maskinporten.validation.annotation.Maskinporten
 import no.nav.pensjonsamhandling.maskinporten.validation.consent.RequestAwareConsentValidator
 import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingAuthorizationHeaderException
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingConsentException
+import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.MissingScopeException
 import no.nav.pensjonsamhandling.maskinporten.validation.exceptions.NonBearerAuthorizationException
 import no.nav.pensjonsamhandling.maskinporten.validation.orgno.RequestAwareOrganisationValidator
 import no.nav.pensjonsamhandling.maskinporten.validation.pid.RequestAwarePidValidator
@@ -91,7 +92,9 @@ class MaskinportenValidatorHandlerInterceptor(
     }
     catch (e: Exception) {
         try {
-            LOG.warn("Failed to validate token.\nToken claims:\n{}.", request.bearerToken.jwtClaimsSet, e)
+            val claims = request.bearerToken.jwtClaimsSet.toJSONObject()
+            if (claims.containsKey(PID_CLAIM)) claims[PID_CLAIM] = "***********"
+            LOG.warn("Failed to validate token.\nToken claims:\n{}.", claims, e)
         } catch (e: Exception) {
             LOG.error("Unknown exception parsing token.", e)
         }
@@ -100,7 +103,11 @@ class MaskinportenValidatorHandlerInterceptor(
 
     private val HandlerMethod.maskinportenAnnotation: Maskinporten?
         get() = getMethodAnnotation(Maskinporten::class.java)
-            ?: method.declaringClass.getAnnotation(Maskinporten::class.java)
+            ?: beanType.maskinportenAnnotation
+
+    private val Class<*>.maskinportenAnnotation: Maskinporten?
+        get() = getAnnotation(Maskinporten::class.java)
+            ?: superclass?.maskinportenAnnotation
 
     private val Maskinporten.organisationValidator: RequestAwareOrganisationValidator
         get() = organisationValidators.firstOrNull(orgValidatorClass::isInstance)

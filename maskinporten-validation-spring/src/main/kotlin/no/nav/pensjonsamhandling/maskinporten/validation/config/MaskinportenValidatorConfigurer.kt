@@ -25,8 +25,20 @@ class MaskinportenValidatorConfigurer(
 ) : WebMvcConfigurer {
     @Bean
     fun maskinportenValidator() = listOfNotNull(
-        MaskinportenValidator(properties.environment, properties.proxy, properties.permitAll),
-        if(properties.environment == Environment.Ver2) MaskinportenValidator(Environment.Dev, properties.proxy, properties.permitAll) else null
+        MaskinportenValidator(
+            environment = properties.environment,
+            proxy = properties.proxy,
+            permitAll = properties.permitAll,
+            requirePid = properties.requirePid,
+            requireConsent = properties.requireConsent
+        ),
+        if(properties.environment == Environment.Ver2) MaskinportenValidator(
+            environment = Environment.Dev,
+            proxy = properties.proxy,
+            permitAll = properties.permitAll,
+            requirePid = properties.requirePid,
+            requireConsent = properties.requireConsent
+        ) else null
     )
 
     @Bean

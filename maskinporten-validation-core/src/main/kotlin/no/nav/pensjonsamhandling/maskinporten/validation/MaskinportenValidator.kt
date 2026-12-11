@@ -28,8 +28,8 @@ open class MaskinportenValidator(
     val environment: Environment = Environment.Prod,
     private val proxy: Proxy? = null,
     private val permitAll: List<String> = emptyList(),
-    private val requirePid: Boolean = false,
-    private val requireConsent: Boolean = false
+    requirePid: Boolean = false,
+    requireConsent: Boolean = false
 ) {
     private val requiredClaims = setOfNotNull(
         "client_id",
@@ -83,7 +83,7 @@ open class MaskinportenValidator(
         consentValidator: ConsentValidator<T>,
         o: T
     ) = process(token, requiredScope, requiredConsent).run {
-        val consent = findConsent(o, consentValidator)
+        val consent = findConsent(o, consentValidator, requiredConsent)
         ValidationResult(
             (orgno in permitAll || organisationValidator(orgno, o))
                     && pidValidator(pid, o)
@@ -95,14 +95,16 @@ open class MaskinportenValidator(
     }
 
     private fun process(token: JWT, requiredScope: String, requiredConsent: String?) = jwtProcessor.process(token, null).apply {
-        if (!hasScope(requiredScope)) throw MissingScopeException(requiredScope)
+        if (!hasScope(requiredScope)) throw MissingScopeException(requiredScope, getClaim("scope").toString())
         if (requiredConsent != null && validAuthorizationDetails.none { it.has(requiredConsent) }) throw MissingConsentException(
             requiredConsent
         )
     }
 
-    private fun <T> JWTClaimsSet.findConsent(o: T, consentValidator: ConsentValidator<T>) = validAuthorizationDetails.run {
-        if (isEmpty()) consentValidator(null, o) to null else firstOrNull { consentValidator(it, o) }?.let {
+    private fun <T> JWTClaimsSet.findConsent(o: T, consentValidator: ConsentValidator<T>, requiredConsent: String?) = validAuthorizationDetails.run {
+        if (isEmpty()) consentValidator(null, o) to null else firstOrNull {
+            consentValidator(it, o) && (requiredConsent == null || it.has(requiredConsent))
+        }?.let {
             true to it
         } ?: (false to null)
     }
@@ -133,12 +135,12 @@ open class MaskinportenValidator(
 
     private fun JWTClaimsSet.hasScope(requiredScope: String) = try {
         try {
-            requiredScope in getStringArrayClaim(SCOPE_CLAIM)
+            requiredScope in getStringArrayClaim(SCOPE_CLAIM).flatMap { it.toString().split(' ') }
         } catch (_: ParseException) {
-            requiredScope in getStringListClaim(SCOPE_CLAIM)
+            requiredScope in getStringListClaim(SCOPE_CLAIM).flatMap { it.toString().split(' ') }
         }
     } catch (_: ParseException) {
-        requiredScope == getStringClaim(SCOPE_CLAIM)
+        requiredScope in getStringClaim(SCOPE_CLAIM).split(' ')
     }
 
 
